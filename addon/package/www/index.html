@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later
+     Copyright (C) 2026 Dirk Tostmann -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HmXIAO</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; margin: 0; color: #1d1d1f; background: #fafafa; }
+  main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+  p { margin: .5rem 0; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  fieldset:disabled { opacity: .55; }
+  label { display: block; margin: .35rem 0; }
+  input[type=text], input[type=password], select { font: inherit; padding: .3rem .4rem; border: 1px solid #b5b5ba; border-radius: 5px; width: 17rem; max-width: 100%; box-sizing: border-box; background: #fff; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid #0a62c4; border-radius: 6px; background: #0a62c4; color: #fff; cursor: pointer; margin: .4rem .4rem .4rem 0; }
+  button.plain { background: #fff; color: #0a62c4; }
+  button:disabled { opacity: .5; cursor: default; }
+  .box { border: 1px solid #d5d5da; background: #fff; border-radius: 6px; padding: .6rem .8rem; margin: .6rem 0; }
+  .good { background: #e4f3e6; border-color: #9cc9a3; }
+  .warn { background: #fff4d6; border-color: #e8cf87; }
+  .bad { background: #fbe3e1; border-color: #dfa29c; }
+  .note { font-size: .9rem; color: #555; }
+  .row { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+  .row > label:first-child { min-width: 17rem; }
+  progress { width: 100%; }
+  code { background: #ececec; padding: 0 .25rem; border-radius: 3px; }
+  #lang { float: right; font-size: .9rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<a id="lang" href="#"></a>
+<h1>HmXIAO</h1>
+<p data-t>Connects an eQ-3 HM-MOD-RPI-PCB radio module on a XIAO ESP32-C6 to this CCU, by USB or over Wi-Fi.</p>
+<div id="status" class="box" role="status"></div>
+<div id="message" class="box" role="alert" hidden></div>
+
+<fieldset id="controls" disabled>
+<h2 data-t>1. Stick on a USB port of this CCU</h2>
+<div id="sticks"></div>
+<p class="note" data-t>Other ESP32 devices look the same in this list, so check the serial number. "Check firmware" restarts the selected device. "Install firmware" replaces everything on it.</p>
+<button id="check" class="plain" data-t>Check firmware</button>
+<button id="flash"></button>
+<label><input type="checkbox" id="erase"> <span data-t>Also erase the stored Wi-Fi settings</span></label>
+<progress id="progress" max="100" hidden></progress>
+
+<h2 data-t>2. Wi-Fi of the stick (only needed for operation over Wi-Fi)</h2>
+<div class="row">
+  <label><span data-t>Network</span><br><input type="text" id="ssid" list="networks" maxlength="32" autocomplete="off" spellcheck="false"><datalist id="networks"></datalist></label>
+  <label><span data-t>Password</span><br><input type="password" id="psk" maxlength="64" autocomplete="off"></label>
+</div>
+<button id="scan" class="plain" data-t>Search networks</button>
+<button id="wifi" data-t>Connect the stick</button>
+
+<h2 data-t>3. How the CCU uses the stick</h2>
+<label id="usb-label"><input type="radio" name="mode" value="usb"> <span data-t>By USB, with the stick selected above</span></label>
+<label><input type="radio" name="mode" value="wifi"> <span data-t>Over Wi-Fi, at this IP address:</span> <input type="text" id="host" inputmode="decimal" maxlength="15" style="width:10rem"></label>
+<label><input type="radio" name="mode" value="off"> <span data-t>Not at all</span></label>
+<p class="note" data-t>For Wi-Fi, set your router to always give the stick the same address.</p>
+<button id="save" data-t>Save</button>
+<button id="reboot" class="plain" data-t>Restart the CCU</button>
+</fieldset>
+
+<p class="note" id="foot"></p>
+</main>
+<script>
+"use strict";
+const DE = {
+  "Connects an eQ-3 HM-MOD-RPI-PCB radio module on a XIAO ESP32-C6 to this CCU, by USB or over Wi-Fi.": "Verbindet ein eQ-3-Funkmodul HM-MOD-RPI-PCB auf einem XIAO ESP32-C6 mit dieser CCU, per USB oder WLAN.",
+  "1. Stick on a USB port of this CCU": "1. Stick an einem USB-Port dieser CCU",
+  "Other ESP32 devices look the same in this list, so check the serial number. \"Check firmware\" restarts the selected device. \"Install firmware\" replaces everything on it.": "Andere ESP32-Geräte sehen in dieser Liste genauso aus, deshalb bitte die Seriennummer prüfen. „Firmware prüfen“ startet das gewählte Gerät neu. „Firmware installieren“ ersetzt alles, was darauf ist.",
+  "Check firmware": "Firmware prüfen",
+  "Install firmware %1": "Firmware %1 installieren",
+  "Also erase the stored Wi-Fi settings": "Auch die gespeicherten WLAN-Daten löschen",
+  "2. Wi-Fi of the stick (only needed for operation over Wi-Fi)": "2. WLAN des Sticks (nur für den Betrieb über WLAN nötig)",
+  "Network": "Netzwerk", "Password": "Passwort",
+  "Search networks": "Netzwerke suchen", "Connect the stick": "Stick verbinden",
+  "3. How the CCU uses the stick": "3. So nutzt die CCU den Stick",
+  "By USB, with the stick selected above": "Per USB, mit dem oben gewählten Stick",
+  "Over Wi-Fi, at this IP address:": "Über WLAN, unter dieser IP-Adresse:",
+  "Not at all": "Gar nicht",
+  "For Wi-Fi, set your router to always give the stick the same address.": "Für den Betrieb über WLAN den Router so einstellen, dass der Stick immer dieselbe Adresse bekommt.",
+  "Save": "Speichern", "Restart the CCU": "CCU neu starten",
+  "No stick found. Connect the XIAO with a USB data cable.": "Kein Stick gefunden. Den XIAO mit einem USB-Datenkabel anschließen.",
+  "in use by %1": "belegt durch %1", "USB port %1": "USB-Port %1",
+  "The CCU does not use HmXIAO.": "Die CCU nutzt HmXIAO nicht.", "HmXIAO is switched off.": "HmXIAO ist abgeschaltet.",
+  "By USB, stick %1": "Per USB, Stick %1", "Over Wi-Fi, address %1": "Über WLAN, Adresse %1",
+  "connected": "verbunden", "not connected": "nicht verbunden",
+  "Radio module: %1": "Funkmodul: %1", "no radio module found": "kein Funkmodul gefunden",
+  "The settings apply after a restart of the CCU.": "Die Einstellungen gelten nach einem Neustart der CCU.",
+  "The stick was not ready when the CCU started. Restart the CCU to use it.": "Der Stick war beim Start der CCU nicht bereit. Zum Nutzen die CCU neu starten.",
+  "This CCU runs in a container and can use the stick only over Wi-Fi.": "Diese CCU läuft in einem Container und kann den Stick nur über WLAN nutzen.",
+  "The radio link is interrupted while this runs. Continue?": "Währenddessen ist die Funkverbindung unterbrochen. Fortfahren?",
+  "If the CCU uses this stick over Wi-Fi, the radio link is interrupted while this runs. Continue?": "Falls die CCU diesen Stick über WLAN nutzt, ist die Funkverbindung währenddessen unterbrochen. Fortfahren?",
+  "Replace everything on the device %1 with the HmXIAO firmware?": "Alles auf dem Gerät %1 durch die HmXIAO-Firmware ersetzen?",
+  "Restart the CCU now?": "Die CCU jetzt neu starten?",
+  "Select a stick first.": "Bitte zuerst einen Stick auswählen.",
+  "Enter the network name.": "Bitte den Netzwerknamen eingeben.",
+  "Select how the CCU uses the stick.": "Bitte auswählen, wie die CCU den Stick nutzt.",
+  "The device runs %1 %2.": "Auf dem Gerät läuft %1 %2.",
+  "Installing firmware …": "Firmware wird installiert …",
+  "Firmware %1 is installed.": "Firmware %1 ist installiert.",
+  "Restarting the stick …": "Stick startet neu …",
+  "Searching networks …": "Netzwerke werden gesucht …",
+  "Networks found: %1. Select yours in the field \"Network\".": "Gefundene Netzwerke: %1. Das eigene im Feld „Netzwerk“ auswählen.",
+  "Connecting, this takes up to 30 seconds …": "Verbindung wird aufgebaut, das dauert bis zu 30 Sekunden …",
+  "The stick is on Wi-Fi with the address %1. Save below to let the CCU use it this way.": "Der Stick ist im WLAN, Adresse %1. Damit die CCU ihn so nutzt, unten speichern.",
+  "Saved.": "Gespeichert.",
+  "Saved. Restart the CCU to apply the settings.": "Gespeichert. Die Einstellungen gelten nach einem Neustart der CCU.",
+  "This CCU is set up for a different HB-RF-ETH at %1. Replace that setting?": "Diese CCU ist für ein anderes HB-RF-ETH unter %1 eingerichtet. Diese Einstellung ersetzen?",
+  "The CCU restarts now. Log in again in a few minutes.": "Die CCU startet jetzt neu. In einigen Minuten bitte neu anmelden.",
+  "The session has ended. Open this page again from the settings of the CCU.": "Die Sitzung ist abgelaufen. Diese Seite bitte aus den Einstellungen der CCU neu öffnen.",
+  "The CCU does not answer.": "Die CCU antwortet nicht.",
+  "The installation was interrupted.": "Die Installation wurde unterbrochen.",
+  "Add-on version %1": "AddOn-Version %1",
+  // Meldungen von Hilfsprogramm, Startskript und api.cgi
+  "the stick is in use by another task, try again": "Der Stick ist gerade anderweitig belegt, bitte noch einmal versuchen.",
+  "the stick is not connected": "Der Stick ist nicht angeschlossen.",
+  "the stick has no serial port (driver cdc_acm missing?)": "Der Stick hat keine serielle Schnittstelle (fehlt der Treiber cdc_acm?).",
+  "cannot restart the stick": "Der Stick lässt sich nicht neu starten.",
+  "the stick does not take data": "Der Stick nimmt keine Daten an.",
+  "no answer from the stick": "Der Stick antwortet nicht.",
+  "the stick did not finish the search, try again": "Der Stick hat die Suche nicht beendet, bitte noch einmal versuchen.",
+  "the stick does not answer, is the HmXIAO firmware installed?": "Der Stick antwortet nicht. Ist die HmXIAO-Firmware installiert?",
+  "the stick runs a different firmware": "Auf dem Stick läuft eine andere Firmware.",
+  "the stick cannot join this network, check name and password": "Der Stick kann sich nicht mit diesem Netzwerk verbinden. Bitte Name und Passwort prüfen.",
+  "the stick refused the Wi-Fi settings": "Der Stick hat die WLAN-Einstellungen abgelehnt.",
+  "the network name needs 1 to 32 characters, the password 8 to 64 or none": "Der Netzwerkname braucht 1 bis 32 Zeichen, das Passwort 8 bis 64 oder keines.",
+  "cannot read the firmware file": "Die Firmware-Datei ist nicht lesbar.",
+  "this is not a HmXIAO firmware image": "Das ist kein HmXIAO-Abbild.",
+  "cannot control the USB port": "Der USB-Port lässt sich nicht steuern.",
+  "the chip does not answer in boot mode": "Der Chip antwortet nicht im Bootmodus.",
+  "the chip does not identify itself": "Der Chip gibt sich nicht zu erkennen.",
+  "this is not an ESP32-C6": "Das ist kein ESP32-C6.",
+  "the chip is locked (secure boot or flash encryption)": "Der Chip ist gesperrt (Secure Boot oder Flash-Verschlüsselung).",
+  "cannot stop the watchdog": "Der Watchdog lässt sich nicht anhalten.",
+  "cannot access the flash": "Kein Zugriff auf den Flash.",
+  "erasing the flash failed": "Löschen des Flash fehlgeschlagen.",
+  "writing the flash failed": "Schreiben des Flash fehlgeschlagen.",
+  "verification failed, the flash content differs": "Prüfung fehlgeschlagen, der Flash-Inhalt weicht ab.",
+  "the stick did not start the new firmware": "Der Stick hat die neue Firmware nicht gestartet.",
+  "the firmware is already being installed": "Die Firmware wird gerade schon installiert.",
+  "the helper program does not run": "Das Hilfsprogramm läuft nicht.",
+  "invalid serial number": "Ungültige Seriennummer.",
+  "invalid IP address": "Ungültige IP-Adresse.",
+  "a CCU in a container cannot reach the stick on USB, use Wi-Fi instead": "Eine CCU im Container erreicht den Stick nicht per USB, bitte WLAN nutzen.",
+  "cannot save the settings, is the storage full?": "Die Einstellungen lassen sich nicht speichern. Ist der Speicher voll?"
+};
+let lang = navigator.language.startsWith("de") ? "de" : "en";
+const $ = id => document.getElementById(id);
+const T = (s, ...a) => a.reduce((r, v, i) => r.replace("%" + (i + 1), () => v), lang === "de" && DE[s] || s);
+const labels = [...document.querySelectorAll("[data-t]")].map(e => [e, e.textContent]);
+const sid = new URLSearchParams(location.search).get("sid") || "";
+let state = null, selected = "", busy = false, touched = false, flashing = false;
+
+async function api(cmd, params) {
+  let r;
+  try {
+    r = await fetch("api.cgi?sid=" + encodeURIComponent(sid) + "&do=" + cmd,
+      cmd === "state" ? { cache: "no-store" } : { method: "POST", body: new URLSearchParams(params || {}) });
+  } catch { throw new Error(T("The CCU does not answer.")); }
+  if (r.status === 403) {
+    const e = new Error(T("The session has ended. Open this page again from the settings of the CCU."));
+    e.fatal = true;
+    throw e;
+  }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error(T("The CCU does not answer."));
+  if (!j.ok && !j.conflict) throw new Error(T(j.error || "error"));
+  return j;
+}
+
+function message(text, kind) {
+  $("message").textContent = text || "";
+  $("message").className = "box " + (kind || "");
+  $("message").hidden = !text;
+}
+
+function line(parent, text) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  parent.append(p);
+}
+
+function show() {
+  document.documentElement.lang = lang;
+  $("lang").textContent = lang === "de" ? "English" : "Deutsch";
+  for (const [e, s] of labels) e.textContent = T(s);
+  if (!state) return;
+  const s = state, box = $("status");
+
+  box.replaceChildren();
+  box.className = "box";
+  if (s.mode === "off") line(box, T(s.changed ? "HmXIAO is switched off." : "The CCU does not use HmXIAO."));
+  else {
+    // Nach einer Änderung läuft bis zum Neustart noch die alte Betriebsart
+    line(box, (s.mode === "usb" ? T("By USB, stick %1", s.serial) : T("Over Wi-Fi, address %1", s.host)) +
+      (s.changed ? "" : ", " + T(s.connected ? "connected" : "not connected")));
+    const type = "HB-RF-ETH@" + (s.mode === "usb" ? "127.0.0.1" : s.host);
+    const [name, version] = s.hmrf_type === type ? [s.hmrf, s.hmrf_version]
+      : s.hmip_type === type ? [s.hmip, s.hmip_version] : ["", ""];
+    if (s.connected && !s.changed) line(box, T("Radio module: %1", name ? name + " " + version : T("no radio module found")));
+    box.classList.add(s.connected && name && !s.changed ? "good" : "warn");
+    if (s.mode === "usb" && !s.active && !s.changed && s.service.state === "ready")
+      line(box, T("The stick was not ready when the CCU started. Restart the CCU to use it."));
+  }
+  if (s.changed) line(box, T("The settings apply after a restart of the CCU."));
+  if (s.container) line(box, T("This CCU runs in a container and can use the stick only over Wi-Fi."));
+
+  const list = s.list.sticks || [];
+  if (!list.some(x => x.serial === selected)) selected = list.some(x => x.serial === s.serial) ? s.serial : "";
+  $("sticks").replaceChildren();
+  for (const x of list) {
+    const l = document.createElement("label"), i = document.createElement("input");
+    i.type = "radio"; i.name = "stick"; i.checked = x.serial === selected;
+    i.onchange = () => { selected = x.serial; };
+    l.append(i, " " + x.serial + ", " + T("USB port %1", x.port) +
+      (x.used_by && x.used_by !== "hmxiao" ? ", " + T("in use by %1", x.used_by) : ""));
+    $("sticks").append(l);
+  }
+  if (!list.length) line($("sticks"), T("No stick found. Connect the XIAO with a USB data cable."));
+  $("flash").textContent = T("Install firmware %1", s.image.version || "?");
+  $("usb-label").hidden = s.container;
+  $("foot").textContent = T("Add-on version %1", s.version);
+  if (!touched) {
+    for (const r of document.getElementsByName("mode")) r.checked = r.value === s.mode;
+    if (s.host) $("host").value = s.host;
+  }
+}
+
+async function poll() {
+  try {
+    state = await api("state");
+    $("controls").disabled = busy;
+    show();
+    if (state.task && state.task.running && !flashing) follow_flash();
+  } catch (e) {
+    message(e.message, "bad");
+    $("controls").disabled = true;
+    if (e.fatal) return;
+  }
+  setTimeout(poll, 4000);
+}
+
+// Eine Aufgabe nach der anderen, die Bedienelemente sind solange gesperrt
+async function task(text, work) {
+  busy = true;
+  $("controls").disabled = true;
+  message(text, "");
+  try { message(await work(), "good"); } catch (e) { message(e.message, "bad"); }
+  busy = false;
+  $("controls").disabled = false;
+}
+
+function stick() {
+  if (!selected) message(T("Select a stick first."), "warn");
+  return selected;
+}
+
+// Rückfrage, wenn dabei die Funkverbindung abreißt.  Der Dienst gibt seinen
+// Stick auch dann ab, wenn ein anderer gewählt ist.
+function may_interrupt() {
+  const v = state.service;
+  if (v.ok && v.connected) return confirm(T("The radio link is interrupted while this runs. Continue?"));
+  // Über WLAN kennt die CCU nur die Adresse, nicht die Seriennummer
+  return !state.connected || (state.mode !== "wifi" && !state.changed) ||
+    confirm(T("If the CCU uses this stick over Wi-Fi, the radio link is interrupted while this runs. Continue?"));
+}
+
+$("check").onclick = () => stick() && may_interrupt() && task(T("Restarting the stick …"), async () => {
+  const r = await api("info", { serial: selected });
+  return T("The device runs %1 %2.", r.name, r.version);
+});
+
+function follow_flash() {
+  flashing = true;
+  return task(T("Installing firmware …"), async () => {
+    const bar = $("progress");
+    bar.hidden = false;
+    try {
+      for (;;) {
+        await new Promise(r => setTimeout(r, 500));
+        const t = (await api("state")).task;
+        if ("percent" in t.last) bar.value = t.last.percent;
+        if (t.last.ok) return T("Firmware %1 is installed.", t.last.version);
+        if (t.last.ok === false) throw new Error(T(t.last.error));
+        if (!t.running) throw new Error(T("The installation was interrupted."));
+      }
+    } finally { bar.hidden = true; flashing = false; }
+  });
+}
+
+$("flash").onclick = async () => {
+  if (!stick() || !may_interrupt()) return;
+  if (!confirm(T("Replace everything on the device %1 with the HmXIAO firmware?", selected))) return;
+  try {
+    await api("flash", { serial: selected, erase: $("erase").checked ? 1 : 0 });
+  } catch (e) { message(e.message, "bad"); return; }
+  follow_flash();
+};
+
+$("scan").onclick = () => stick() && may_interrupt() && task(T("Searching networks …"), async () => {
+  const best = new Map();
+  for (const n of (await api("scan", { serial: selected })).networks)
+    if (!best.has(n.ssid) || +best.get(n.ssid) < +n.rssi) best.set(n.ssid, n.rssi);
+  $("networks").replaceChildren(...[...best].sort((a, b) => b[1] - a[1]).map(([ssid, rssi]) => {
+    const o = document.createElement("option");
+    o.value = ssid;
+    o.label = rssi + " dBm";
+    return o;
+  }));
+  return T("Networks found: %1. Select yours in the field \"Network\".", best.size);
+});
+
+$("wifi").onclick = () => {
+  if (!stick()) return;
+  if (!$("ssid").value) return message(T("Enter the network name."), "warn");
+  if (!may_interrupt()) return;
+  task(T("Connecting, this takes up to 30 seconds …"), async () => {
+    const r = await api("wifi", { serial: selected, ssid: $("ssid").value, psk: $("psk").value });
+    $("psk").value = "";
+    const ip = (r.url.match(/\d+(\.\d+){3}/) || [""])[0];
+    $("host").value = ip;
+    document.querySelector("input[name=mode][value=wifi]").checked = true;
+    touched = true;
+    return T("The stick is on Wi-Fi with the address %1. Save below to let the CCU use it this way.", ip);
+  });
+};
+
+$("save").onclick = async () => {
+  const mode = (document.querySelector("input[name=mode]:checked") || {}).value;
+  if (!mode) return message(T("Select how the CCU uses the stick."), "warn");
+  if (mode === "usb" && !stick()) return;
+  const p = { mode, value: mode === "usb" ? selected : $("host").value.trim() };
+  await task("", async () => {
+    let r = await api("mode", p);
+    if (r.conflict) {
+      if (!confirm(T("This CCU is set up for a different HB-RF-ETH at %1. Replace that setting?", r.conflict))) return "";
+      r = await api("mode", { ...p, force: 1 });
+    }
+    touched = false;
+    state = await api("state");
+    show();
+    return T(state.changed ? "Saved. Restart the CCU to apply the settings." : "Saved.");
+  });
+};
+
+$("reboot").onclick = () => confirm(T("Restart the CCU now?")) && task("", async () => {
+  await api("reboot");
+  return T("The CCU restarts now. Log in again in a few minutes.");
+});
+
+for (const e of document.getElementsByName("mode")) e.addEventListener("change", () => { touched = true; });
+$("host").addEventListener("input", () => { touched = true; });
+$("lang").onclick = e => { e.preventDefault(); lang = lang === "de" ? "en" : "de"; show(); };
+show();
+poll();
+</script>
+</body>
+</html>

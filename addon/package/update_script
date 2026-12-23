@@ -1,0 +1,55 @@
+#!/bin/sh
+# shellcheck shell=dash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Dirk Tostmann
+#
+# Installation: OpenCCU entpackt das Archiv und ruft dieses Skript darin auf.
+# Exit-Code 0: fertig, 10: fertig, die CCU muss neu starten, sonst: Fehler.
+
+BASE=/usr/local/addons/hmxiao
+WWW=/usr/local/etc/config/addons/www/hmxiao
+RCD=/usr/local/etc/config/rc.d
+
+cd "$(dirname "$0")" || exit 1
+
+ARCH=$(uname -m)
+if [ ! -f "bin/hmxiao.$ARCH" ]; then
+  echo "HmXIAO needs a 64 bit CCU ($ARCH is not supported)" >&2
+  exit 11
+fi
+# In einem Container lädt der Wirt das Modul, modinfo findet es dort nicht.
+if [ ! -d /sys/module/hb_rf_eth ] && ! modinfo hb_rf_eth >/dev/null 2>&1; then
+  echo "this CCU has no hb_rf_eth kernel module" >&2
+  exit 12
+fi
+
+set -e
+umask 022
+mkdir -p "$BASE" "$WWW" "$RCD"
+
+# Umbenennen statt überschreiben: Das Programm kann gerade laufen.
+put() {
+  cp "$1" "$2.new"
+  chmod "$3" "$2.new"
+  mv "$2.new" "$2"
+}
+put "bin/hmxiao.$ARCH" "$BASE/hmxiao" 755
+rm -rf "$BASE/firmware.new"
+cp -r firmware "$BASE/firmware.new"
+rm -rf "$BASE/firmware"
+mv "$BASE/firmware.new" "$BASE/firmware"
+for f in www/*; do
+  put "$f" "$WWW/$(basename "$f")" 644
+done
+put LICENSE "$BASE/LICENSE" 644
+put THIRD-PARTY.txt "$BASE/THIRD-PARTY.txt" 644
+put VERSION "$BASE/VERSION" 644
+put rc.d/hmxiao "$RCD/hmxiao" 755
+sync
+
+# Ein laufender Dienst gehört zur alten Fassung.  Ihn auszutauschen hieße,
+# der CCU im Betrieb das Funkmodul wegzunehmen.
+if [ -s /var/run/hmxiao.pid ] && [ -d "/proc/$(cat /var/run/hmxiao.pid)" ]; then
+  exit 10
+fi
+exit 0

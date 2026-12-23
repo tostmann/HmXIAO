@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Dirk Tostmann
+#
+# Keine Konsole, weder primär noch sekundär.  Die Konsolenpins GPIO16/17
+# (D6/D7) führen zum Funkmodul, und USB trägt dessen Bytes zur Zentrale.
+# Die IDF-Vorgabe für den C6 legt eine zweite Konsole auf den
+# USB-Serial-JTAG; jede Log-Zeile landete dann im Datenstrom zur CCU.
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Das ROM des C6 schreibt seine Bootmeldungen ab Werk auf U0TXD, also ins
+# Funkmodul.  source_uart setzt das Modul deshalb nach jedem Start zurück.
+# Abschalten ließe sich das nur mit einer eFuse (CONFIG_BOOT_ROM_LOG_
+# ALWAYS_OFF brennt sie beim Flashen) — unumkehrbar, deshalb nicht hier.
+
+# XIAO ESP32-C6: 4 MB Flash (arduino-esp32 boards.txt, XIAO_ESP32C6).
+# PlatformIO schreibt 4 MB beim Bauen zwar selbst in beide Image-Header
+# (board_build.flash_size), ein Build mit idf.py aber nur, was hier steht:
+# Mit der IDF-Vorgabe 2 MB lägen ota_1 und coredump hinter der Grenze.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Ohne Konsole ist ein Absturz nur über den Coredump nachvollziehbar.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+
+# Externe WLAN-Antenne am U.FL statt der Keramikantenne des XIAO: die
+# folgende Zeile einkommentieren.  Gibt es schon eine sdkconfig.hmxiao
+# vom letzten Bau, diese vorher löschen, sonst gilt deren Wert.
+# CONFIG_HMXIAO_WIFI_EXT_ANTENNA=y
+
+# 1-ms-Tick: sink_usb erkennt 10 ms Stille auf der Leitung (Improv-Filter
+# gibt dann frei).  Mit 100 Hz wären das 0 bis 10 ms.
+CONFIG_FREERTOS_HZ=1000
+
+# Die CCU schickt über UDP 3008 Stücke bis 1468 B (piVCCU kernel/hb_rf_eth.c,
+# TX_CHUNK_SIZE), mit Kopf 1472 B Nutzlast, als IP-Paket genau 1500 B.  Hat
+# der Weg eine kleinere MTU (VPN, PPPoE), werden sie fragmentiert, und ohne
+# Reassembly verwirft lwIP die Teile still.  Es warten höchstens 10 Puffer
+# (LWIP_IP_REASS_MAX_PBUFS); ein unvollständiges Paket fällt nach 3 s weg.
+CONFIG_LWIP_IP4_REASSEMBLY=y

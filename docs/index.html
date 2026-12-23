@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HmXIAO firmware installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; margin: 0; color: #1d1d1f; background: #fafafa; }
+  main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+  .status, #device { background: #fff4d6; border: 1px solid #e8cf87; border-radius: 6px; padding: .6rem .8rem; }
+  #device { background: #e4f3e6; border-color: #9cc9a3; margin: 1rem 0; }
+  #device p { margin: 0; }
+  code { background: #ececec; padding: 0 .25rem; border-radius: 3px; }
+  esp-web-install-button { display: block; margin: 1rem 0; }
+  footer { margin-top: 2.5rem; font-size: .9rem; color: #555; }
+</style>
+</head>
+<body>
+<main>
+<h1>HmXIAO firmware installer</h1>
+<div id="device" hidden>
+<p>Your XIAO is on Wi-Fi. Its IP address is <b id="ip"></b>. The CCU needs this address: in the HmXIAO add-on under <b>Over Wi-Fi, at this IP address</b> or, without the add-on, in its advanced settings under <b>IP address (HB-RF-ETH)</b>. Set your router to always give the XIAO the same address.</p>
+</div>
+<p>Open firmware for a Seeed XIAO ESP32-C6 that carries an eQ-3 HM-MOD-RPI-PCB radio module. It passes the module's serial port through, unchanged, to the XIAO's USB port and over Wi-Fi as an HB-RF-ETH compatible endpoint (UDP port 3008).</p>
+<p class="status"><b>Status:</b> version 0.1.9, tested with a XIAO ESP32-C6, an HM-MOD-RPI-PCB and OpenCCU 3.89.14 in a virtual machine, by USB and over Wi-Fi.<br>
+<b>Not tested:</b> radio range and pairing new Homematic IP devices.<br>
+<b>Radio module firmware:</b> at boot, OpenCCU installs the version it ships (2.8.6 in OpenCCU 3.89.14) if the module has a different one. In tests on x86_64, between versions 2.2.1 and 2.8.6, this worked three times out of three. Updating from 1.x and updating on a Raspberry Pi have not been tested. To prevent the update, create the empty file <code>/etc/config/force-no-coprocessor-update</code> on the CCU first; it blocks these updates until you delete it.</p>
+
+<h2>Install</h2>
+<ol>
+  <li>Connect the XIAO ESP32-C6 to this computer with a USB data cable.</li>
+  <li>Click <b>Connect</b>, select the XIAO's serial port and choose <b>Install HmXIAO</b> or <b>Update HmXIAO</b>, whichever the dialog offers. If it offers <b>Erase User Data</b> instead, the XIAO already runs this version; choosing that installs it again. Every install clears the stored Wi-Fi settings.</li>
+  <li>To use the XIAO over Wi-Fi, set up your network in the same dialog after flashing (<b>Connect to Wi-Fi</b>). If <b>Installation complete!</b> is followed by the error <b>Disconnected</b>, the firmware is installed; close the dialog and click <b>Connect</b> again.</li>
+</ol>
+<p>If the dialog reports <b>Failed to initialize</b>, unplug the XIAO, connect it again and retry. On Linux this can happen after esptool has used the port.</p>
+<esp-web-install-button manifest="manifest.json">
+  <span slot="unsupported">This browser cannot access serial ports. Use Chrome or Edge on a desktop computer.</span>
+  <span slot="not-allowed">Serial access needs a secure (https) connection.</span>
+</esp-web-install-button>
+
+<h2>After installing</h2>
+<p>The XIAO joins your Wi-Fi network and shows up in your router as <code>hmxiao-</code> followed by the last four digits of its MAC address. A CCU needs its IP address: <b>Visit Device</b> in the dialog opens this page again and shows the address at the top. HmXIAO has no web interface of its own.</p>
+<p>To change the Wi-Fi network later, unplug the XIAO, connect it again and click <b>Connect</b> within 30 seconds. The dialog then offers <b>Change Wi-Fi</b>.</p>
+
+<h2>Add-on for OpenCCU</h2>
+<p>The add-on connects the XIAO to an OpenCCU by USB or Wi-Fi. It can also install this firmware and set up Wi-Fi, without this page. Download <a href="addon/hmxiao-addon-0.1.3.tar.gz">hmxiao-addon-0.1.3.tar.gz</a> and install it as additional software in the web interface of the CCU. It has not been tested on a CCU that already has a radio module and paired devices; make a system backup first.</p>
+
+<h2>Source and license</h2>
+<p>Source code, schematic and board files: <a href="https://github.com/tostmann/HmXIAO">github.com/tostmann/HmXIAO</a>. The firmware's own source code is licensed under the GNU GPL, version 2 or later; the firmware image as a whole is distributed under the GNU GPL, version 3, with an <a href="firmware/LICENSE-EXCEPTION.txt">additional permission</a> for the libraries that Espressif provides without source code. It also contains ESP-IDF by Espressif (Apache License 2.0) and other <a href="firmware/THIRD-PARTY.txt">third-party software</a>. The license texts: <a href="firmware/GPL-3.0.txt">GPL 3</a>, <a href="firmware/Apache-2.0.txt">Apache 2.0</a>.</p>
+
+<footer>The installer uses <a href="https://github.com/esphome/esp-web-tools">ESP Web Tools</a>.</footer>
+</main>
+<script>
+// „Visit Device“ öffnet diese Seite mit #ip=ADRESSE (firmware/src/improv_glue.cpp)
+function showAddress() {
+  const m = /^#ip=(\d{1,3}(\.\d{1,3}){3})$/.exec(location.hash);
+  document.getElementById("device").hidden = !m;
+  if (m) document.getElementById("ip").textContent = m[1];
+}
+addEventListener("hashchange", showAddress);
+showAddress();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# EAGLE-Sicherungen und macOS-Reste
+*.b#[0-9]
+*.s#[0-9]
+*.l#[0-9]
+._*
+
+# 3D-Zwischenstufen bleiben draussen; ins Repo kommen nur gerenderte Ansichten.
+*.glb
+*.step
+*.stp
+*.stl
+*.3mf
+*.scad
+
+# Werkzeugausgaben
+__pycache__/
+*.pyc
+*.log
+
+# Geheimnisse
+.env
+.env.*
+*.key
+*.pem
+
+# Firmware-Build
+.pio/
+build/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+sdkconfig.hmxiao
+sdkconfig.hmxiao_loopback

@@ -1,0 +1,9 @@
+HmXIAO firmware: additional permission under GNU GPL version 3 section 7
+
+Copyright (C) 2026 Dirk Tostmann
+
+The source code of the HmXIAO firmware is licensed under the GNU General Public License, version 2 or (at your option) any later version. If you use it under version 3 of the GNU General Public License or any later version, the following additional permission applies.
+
+Additional permission under GNU GPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining it with ESP-IDF, including the libraries that Espressif Systems provides as part of ESP-IDF in object code form only (or a modified version of ESP-IDF or of those libraries), containing parts covered by the terms of the Apache License, Version 2.0, the licensors of this Program grant you additional permission to convey the resulting work. The Corresponding Source for a non-source form of such a combination need not include source code for the libraries that Espressif Systems provides in object code form only.

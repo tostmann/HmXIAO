@@ -1,0 +1,16 @@
+{
+  "name": "HmXIAO",
+  "version": "0.1.9",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C6",
+      "parts": [
+        {
+          "path": "firmware/HmXIAO-0.1.9-esp32c6.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

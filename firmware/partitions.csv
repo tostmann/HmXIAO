@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Dirk Tostmann
+#
+# Name,   Type, SubType, Offset,   Size,    Flags
+# XIAO ESP32-C6: 4 MB Flash.  Zwei OTA-Slots zu je 1,8 MB, keine
+# factory-Partition — der erste Start lebt in ota_0.  Zwei Slots jetzt,
+# obwohl die Firmware noch kein OTA kann: Das Layout nachträglich zu
+# ändern hiesse, jedes ausgelieferte Geraet neu zu flashen.
+# coredump (64 KB) hinter ota_1; nach einer Panic liegt dort ein ELF.
+nvs,      data, nvs,     0x9000,   0x4000
+otadata,  data, ota,     0xd000,   0x2000
+phy_init, data, phy,     0xf000,   0x1000
+ota_0,    app,  ota_0,   0x10000,  0x1d0000
+ota_1,    app,  ota_1,   0x1e0000, 0x1d0000
+coredump, data, coredump,0x3b0000, 0x10000

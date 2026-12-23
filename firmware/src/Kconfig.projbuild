@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Dirk Tostmann
+menu "HmXIAO"
+
+config HMXIAO_WIFI_EXT_ANTENNA
+    bool "Wi-Fi through the U.FL connector of the XIAO ESP32-C6"
+    default n
+    help
+        The XIAO ESP32-C6 has an RF switch between its on-board ceramic
+        antenna and the U.FL connector.  Off (default): on-board antenna,
+        which works without accessories.  On: external antenna at the
+        U.FL connector, for example one glued into the case lid.
+
+endmenu

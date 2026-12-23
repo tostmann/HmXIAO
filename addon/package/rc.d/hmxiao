@@ -1,0 +1,258 @@
+#!/bin/sh
+# shellcheck shell=dash disable=SC2169
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Dirk Tostmann
+#
+# HmXIAO — Startskript des AddOns für OpenCCU.
+#
+# USB-Betrieb: Ein Dienst (hmxiao bridge) antwortet auf 127.0.0.1:3008 wie
+# ein HB-RF-ETH und reicht die Daten an den Stick weiter.  Den Rest erledigt
+# OpenCCU mit seinem eigenen Kernelmodul hb_rf_eth, dem /etc/config/hb_rf_eth
+# die Adresse nennt.  OpenCCU sucht seine Funkmodule aber (S47), bevor die
+# AddOns an der Reihe sind (S55, "init").  Deshalb läuft diese Suche hier
+# noch einmal, sobald der Dienst bereit ist.
+#
+# WLAN-Betrieb: In /etc/config/hb_rf_eth steht die Adresse des Sticks; der
+# Dienst wird nicht gebraucht.
+
+BASE=/usr/local/addons/hmxiao
+WWW=/usr/local/etc/config/addons/www/hmxiao
+CONF=/usr/local/etc/config/hmxiao.conf
+TARGET=/usr/local/etc/config/hb_rf_eth
+PROG=$BASE/hmxiao
+PIDFILE=/var/run/hmxiao.pid
+ACTIVE=/var/run/hmxiao.active      # USB-Betrieb steht seit dem Start der CCU
+CHANGED=/var/run/hmxiao.changed    # Betriebsart seit dem Start geändert
+LOCAL=127.0.0.1
+
+log() {
+  logger -t hmxiao -p daemon.notice "$*"
+  echo "$*"
+}
+
+fail() {
+  logger -t hmxiao -p daemon.err "$*"
+  echo "$*"
+  return 1
+}
+
+# Wert aus der Konfiguration.  Sie wird gelesen, nicht ausgeführt.
+conf() {
+  sed -n "s/^$1=\([0-9A-Za-z.:]*\)\$/\1/p" "$CONF" 2>/dev/null | head -n 1
+}
+
+# Adresse, mit der sich hb_rf_eth verbinden soll
+target() {
+  head -n 1 "$TARGET" 2>/dev/null | tr -d ' \t\r'
+}
+
+# Stammt die eingetragene Adresse von diesem AddOn?  Jede andere gehört zu
+# einem anderen HB-RF-ETH und bleibt stehen, auch ein 127.0.0.1, solange hier
+# kein USB-Betrieb eingerichtet ist.
+ours() {
+  case "$(target)" in
+    "") return 1 ;;
+    "$LOCAL") [ "$(conf MODE)" = "usb" ] || [ "$(conf LOCAL)" = 1 ] ;;
+    *) [ "$(target)" = "$(conf HOST)" ] ;;
+  esac
+}
+
+# Datei in einem Zug ersetzen:  save DATEI ZEILE …
+# Ist der Speicher voll, bleibt die alte stehen.
+save() {
+  FILE=$1
+  shift
+  if printf '%s\n' "$@" >"$FILE.tmp" && mv "$FILE.tmp" "$FILE"; then
+    return 0
+  fi
+  rm -f "$FILE.tmp"
+  return 1
+}
+
+# Nach einem Update des AddOns läuft bis zum Neustart noch das alte
+# Programm, der Kernel hängt dann " (deleted)" an den Pfad.
+running() {
+  [ -s "$PIDFILE" ] || return 1
+  case "$(readlink "/proc/$(cat "$PIDFILE")/exe")" in
+    "$PROG" | "$PROG (deleted)") return 0 ;;
+  esac
+  return 1
+}
+
+start_service() {
+  running && return 0
+  # Der Dienst liegt auf dem Weg zwischen multimacd und dem Funkmodul und
+  # bekommt denselben Rang wie dieses.  Der oom-Wert vererbt sich.
+  (
+    echo -900 >"/proc/self/oom_score_adj" 2>/dev/null
+    start-stop-daemon -d / -S -N -15 -q -b -m -p "$PIDFILE" --exec "$PROG" -- bridge -s "$1" -l
+  )
+}
+
+init() {
+  if [ "$(conf MODE)" != "usb" ]; then
+    # Im USB-Betrieb ausgeschaltet.  Fiel danach der Strom aus, hat "stop"
+    # die Adresse nicht entfernt.
+    if [ "$(conf LOCAL)" = 1 ]; then
+      ! ours || rm -f "$TARGET"
+      save "$CONF" "MODE=off"
+    fi
+    return 0
+  fi
+  HOST=$(target)
+  SERIAL=$(conf SERIAL)
+  if [ -n "$HOST" ] && [ "$HOST" != "$LOCAL" ]; then
+    fail "$TARGET points to $HOST, the stick on USB is not used"
+    return 1
+  fi
+
+  FOUND=1
+  "$PROG" wait -s "$SERIAL" -t 10 || FOUND=""
+  start_service "$SERIAL"
+  if [ -z "$FOUND" ] || ! "$PROG" ready -t 10; then
+    [ -z "$HOST" ] || rm -f "$TARGET"
+    fail "stick $SERIAL is not available, see the HmXIAO page of the web interface"
+    return 1
+  fi
+
+  save "$TARGET" "$LOCAL" || fail "cannot write $TARGET" || return 1
+  touch "$ACTIVE"
+  log "stick $SERIAL is ready, looking for the radio module"
+  for SCRIPT in S47InitRFHardware S48UpdateRFHardware S49InitInterfaces; do
+    "/etc/init.d/$SCRIPT" start
+  done
+}
+
+start() {
+  # "stop" hat die Adresse entfernt, der Dienst läuft aber noch
+  if [ -e "$ACTIVE" ] && running && [ -z "$(target)" ]; then
+    save "$TARGET" "$LOCAL"
+  fi
+}
+
+# Beim Herunterfahren kommen die AddOns zuerst an die Reihe; multimacd, rfd
+# und S47 sprechen danach noch mit dem Funkmodul.  Der Dienst läuft deshalb
+# weiter.  Nur die Adresse geht weg: Beim nächsten Start würde S47 sonst 30 s
+# auf einen Dienst warten, den es so früh noch nicht gibt.
+stop() {
+  if [ "$(target)" = "$LOCAL" ] && ours; then
+    rm -f "$TARGET"
+  fi
+}
+
+refuse() {
+  echo "$1"
+  return 1
+}
+
+# Passt $VALUE als Ganzes?  grep prüft zeilenweise, deshalb zuerst der Blick
+# auf Zeichen, die in keinem der Werte vorkommen (auch Zeilenumbrüche).
+matches() {
+  case "$VALUE" in
+    *[!0-9A-F:.]*) return 1 ;;
+  esac
+  echo "$VALUE" | grep -Exq "$1"
+}
+
+# Betriebsart eintragen; sie gilt nach dem nächsten Neustart der CCU.
+#   setup off | setup usb SERIAL | setup wifi ADDRESS    [force]
+setup() {
+  MODE=$1
+  VALUE=$2
+  FORCE=$3
+  case "$MODE" in
+    off) VALUE="" ;;
+    usb)
+      matches '([0-9A-F]{2}:){5}[0-9A-F]{2}' || refuse "invalid serial number" || return 2
+      if grep -Eq '^HM_HOST=.?(oci|lxc)' /var/hm_mode 2>/dev/null; then
+        refuse "a CCU in a container cannot reach the stick on USB, use Wi-Fi instead" || return 2
+      fi
+      ;;
+    wifi)
+      N='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+      matches "($N\.){3}$N" || refuse "invalid IP address" || return 2
+      case "$VALUE" in
+        # diese CCU selbst, Multicast, Broadcast
+        0.* | 127.* | 22[4-9].* | 2[345][0-9].*) refuse "invalid IP address" || return 2 ;;
+      esac
+      ;;
+    *)
+      refuse "unknown mode" || return 2
+      ;;
+  esac
+
+  # Eine fremde Adresse nur auf ausdrücklichen Wunsch ersetzen
+  HOST=$(target)
+  FOREIGN=""
+  if [ -n "$HOST" ] && ! ours; then
+    FOREIGN=1
+    if [ "$MODE" != "off" ] && [ "$HOST" != "$VALUE" ] && [ "$FORCE" != "force" ]; then
+      echo "$HOST"
+      return 3
+    fi
+  fi
+
+  OLD=$(cat "$CONF" 2>/dev/null)
+  case "$MODE" in
+    usb) save "$CONF" "MODE=usb" "SERIAL=$VALUE" ;;
+    wifi) save "$CONF" "MODE=wifi" "HOST=$VALUE" ;;
+    off)
+      # LOCAL=1: Der USB-Betrieb läuft noch, 127.0.0.1 bleibt bis zum Neustart
+      if [ -z "$FOREIGN" ] && [ -e "$ACTIVE" ] && running; then
+        save "$CONF" "MODE=off" "LOCAL=1"
+      else
+        save "$CONF" "MODE=off"
+      fi
+      ;;
+  esac || refuse "cannot save the settings, is the storage full?" || return 1
+  [ "$(cat "$CONF")" = "$OLD" ] || touch "$CHANGED"
+
+  if [ "$MODE" = "wifi" ]; then
+    save "$TARGET" "$VALUE"
+  elif [ "$MODE" = "off" ] && [ -n "$FOREIGN" ]; then
+    : # bleibt stehen
+  elif [ -e "$ACTIVE" ] && running; then
+    # Der USB-Betrieb läuft bis zum Neustart weiter.  Solange muss seine
+    # Adresse dastehen, die Überwachung der CCU richtet sich danach.
+    save "$TARGET" "$LOCAL"
+  elif [ -n "$HOST" ]; then
+    rm -f "$TARGET"
+  fi || refuse "cannot save the settings, is the storage full?" || return 1
+  sync
+}
+
+uninstall() {
+  if ours; then
+    rm -f "$TARGET"
+  fi
+  if running; then
+    kill "$(cat "$PIDFILE")"
+  fi
+  rm -f "$PIDFILE" "$ACTIVE" "$CHANGED" "$CONF" /var/run/hmxiao.task*
+  rm -rf "$WWW" "$BASE"
+  rm -f "$0"
+}
+
+info() {
+  echo "Info: <b>HmXIAO</b><br>eQ-3 HM-MOD-RPI-PCB on a XIAO ESP32-C6,<br>connected by USB or Wi-Fi."
+  echo "Name: HmXIAO"
+  echo "Version: $(cat "$BASE/VERSION")"
+  echo "Operations: uninstall"
+  echo "Config-Url: /addons/hmxiao/index.html"
+}
+
+case "$1" in
+  init | start | stop | uninstall | info) "$1" ;;
+  restart)
+    stop
+    start
+    ;;
+  setup)
+    shift
+    setup "$@"
+    ;;
+  *)
+    echo "Usage: $0 {init|start|stop|restart|info|uninstall|setup MODE [VALUE]}"
+    exit 1
+    ;;
+esac
