@@ -25,9 +25,9 @@
 <p>Your XIAO is on Wi-Fi. Its IP address is <b id="ip"></b>. The CCU needs this address: in the HmXIAO add-on under <b>Over Wi-Fi, at this IP address</b> or, without the add-on, in its advanced settings under <b>IP address (HB-RF-ETH)</b>. Set your router to always give the XIAO the same address.</p>
 </div>
 <p>Open firmware for a Seeed XIAO ESP32-C6 that carries an eQ-3 HM-MOD-RPI-PCB radio module. It passes the module's serial port through, unchanged, to the XIAO's USB port and over Wi-Fi as an HB-RF-ETH compatible endpoint (UDP port 3008).</p>
-<p class="status"><b>Status:</b> version 0.1.9, tested with a XIAO ESP32-C6, an HM-MOD-RPI-PCB and OpenCCU 3.89.14 in a virtual machine, by USB and over Wi-Fi.<br>
-<b>Not tested:</b> radio range and pairing new Homematic IP devices.<br>
-<b>Radio module firmware:</b> at boot, OpenCCU installs the version it ships (2.8.6 in OpenCCU 3.89.14) if the module has a different one. In tests on x86_64, between versions 2.2.1 and 2.8.6, this worked three times out of three. Updating from 1.x and updating on a Raspberry Pi have not been tested. To prevent the update, create the empty file <code>/etc/config/force-no-coprocessor-update</code> on the CCU first; it blocks these updates until you delete it.</p>
+<p class="status"><b>Status:</b> version 0.1.9, tested with a XIAO ESP32-C6, an HM-MOD-RPI-PCB and OpenCCU 3.89.14 and 3.89.16 in virtual machines, by USB and over Wi-Fi.<br>
+<b>Not tested:</b> radio range and pairing new Homematic IP devices; with OpenCCU 3.89.16 also switching Homematic IP devices.<br>
+<b>Radio module firmware:</b> at boot, OpenCCU installs the version it ships (2.8.6 in OpenCCU 3.89.14 and 3.89.16) if the module has a different one. In tests with OpenCCU 3.89.14 on x86_64, between versions 2.2.1 and 2.8.6, this worked three times out of three. Updating from 1.x and updating on a Raspberry Pi have not been tested. To prevent the update, create the empty file <code>/etc/config/force-no-coprocessor-update</code> on the CCU first; it blocks these updates until you delete it.</p>
 
 <h2>Install</h2>
 <ol>

@@ -10,7 +10,7 @@ Ein USB-Funkstick sitzt dort, wo der Rechner steht. Meistens ist das der schlech
 
 Der Träger ist eine Platine ohne aktive Elektronik: vier Widerstände, zwei Kondensatoren, vier Leisten. XIAO und Funkmodul werden gesteckt und lassen sich wieder abziehen.
 
-**Zum Stand:** Die Platine ist entworfen, gefertigt ist sie noch nicht. Firmware (Abschnitt 8) und AddOn (Abschnitt 9) sind mit einem XIAO ESP32-C6, einem HM-MOD-RPI-PCB und OpenCCU 3.89.14 getestet, über USB und über WLAN. XIAO und Funkmodul waren dabei ohne diese Platine miteinander verdrahtet, und OpenCCU lief in einer virtuellen Maschine.
+**Zum Stand:** Die Platine ist entworfen, gefertigt ist sie noch nicht. Firmware (Abschnitt 8) und AddOn (Abschnitt 9) sind mit einem XIAO ESP32-C6 und einem HM-MOD-RPI-PCB an OpenCCU 3.89.14 und 3.89.16 getestet, über USB und über WLAN. XIAO und Funkmodul waren dabei ohne diese Platine miteinander verdrahtet, und OpenCCU lief in einer virtuellen Maschine.
 
 ## Das brauchst du
 
@@ -144,14 +144,14 @@ Die Druckdateien liegen nicht in diesem Repo.
 
 ## 8. Firmware
 
-Der Ordner `firmware/` enthält den Quelltext einer offenen Firmware für den XIAO ESP32-C6, Version 0.1.9; das fertige Abbild liegt in `docs/firmware/`. **Getestet** ist diese Version auf einem XIAO ESP32-C6 mit einem HM-MOD-RPI-PCB an OpenCCU 3.89.14, über USB mit dem AddOn und über WLAN. OpenCCU erkennt das Funkmodul und betreibt damit HomeMatic und Homematic IP. Geschaltet wurden eine Steckdose HmIP-PS-2 und ein nachgebildeter HomeMatic-Schaltaktor; im laufenden Betrieb kamen alle Befehle und alle Rückmeldungen an. Den Datenweg hat zusätzlich die Prüffassung (unten, UART intern zurückgeschleift) in beide Richtungen geprüft.
+Der Ordner `firmware/` enthält den Quelltext einer offenen Firmware für den XIAO ESP32-C6, Version 0.1.9; das fertige Abbild liegt in `docs/firmware/`. **Getestet** ist diese Version auf einem XIAO ESP32-C6 mit einem HM-MOD-RPI-PCB an OpenCCU 3.89.14 und 3.89.16, über USB mit dem AddOn und über WLAN. OpenCCU erkennt das Funkmodul und betreibt damit HomeMatic und Homematic IP. Mit 3.89.14 wurden eine Steckdose HmIP-PS-2 und ein nachgebildeter HomeMatic-Schaltaktor geschaltet; im laufenden Betrieb kamen alle Befehle und alle Rückmeldungen an. Mit 3.89.16 wurde der nachgebildete Schaltaktor geschaltet, über USB und über WLAN: Im laufenden Betrieb kamen alle Befehle und alle Rückmeldungen an. Von 455 Meldungen, die er von sich aus schickte, bekam er 431 quittiert. 18 der 24 fehlenden Quittungen fielen in die letzten Sekunden, bevor der `HMIPServer` der CCU fertig gestartet war: bei allen vier beobachteten Starts über WLAN jeweils 2 bis 6 nacheinander, bei dem einen über USB keine. Die anderen sechs fehlten einzeln. Ob das mit 3.89.14 oder ohne den XIAO genauso ist, ist nicht geprüft. Von Homematic IP ist dort nur der Empfang geprüft, über WLAN: Eine Kontakt-Schnittstelle HmIP-SCI meldete Öffnen und Schließen. Den Datenweg hat zusätzlich die Prüffassung (unten, UART intern zurückgeschleift) in beide Richtungen geprüft.
 
-**Nicht geprüft** sind Reichweite und Empfang und das Anlernen neuer Homematic-IP-Geräte. Zum Update der Funkmodul-Firmware siehe Abschnitt 10.
+**Nicht geprüft** sind Reichweite und Empfang und das Anlernen neuer Homematic-IP-Geräte, mit OpenCCU 3.89.16 außerdem das Schalten von Homematic-IP-Geräten. Zum Update der Funkmodul-Firmware siehe Abschnitt 10.
 
 Die Firmware reicht die UART-Verbindung zum Funkmodul weiter, mehr nicht. Was das Modul sendet, geht unverändert hinaus, und was hereinkommt, geht unverändert an das Modul. Ausnahme: Solange Improv bereit ist (unten), fängt sie Improv-Nachrichten am USB-Port ab und antwortet selbst. Beim Start setzt sie das Funkmodul zurück, über WLAN außerdem immer dann, wenn auf der CCU das erste Programm das Funkmodul öffnet. Zwei Wege sind gleichzeitig offen:
 
 - **USB:** Am USB-Port des XIAO liegen die Bytes des Moduls roh an. Nach einem Reset des XIAO kann davor die Startmeldung des ESP32-C6-ROM stehen; ein Client muss sie überlesen. In der Messung mit Version 0.1.5 (ohne Funkmodul, UART intern zurückgeschleift) kamen 4096, 6000, 8000 und 9000 Byte, je ohne Pause vom Rechner gesendet, in drei Läufen jedes Mal vollständig zurück. Von Stößen zu 16000 Byte kamen in 60 Läufen jeweils die ersten 9792 bis 10304 Byte unverändert zurück, dahinter fehlten Bytes. Solange Improv bereit ist (unten), kamen Stöße zu 9000 Byte in 15 Läufen ebenfalls vollständig zurück; von Stößen zu 16000 Byte kamen in 30 Läufen jeweils die ersten 10688 bis 11520 Byte unverändert zurück. Der USB-Port bremst den Rechner nicht. Mit der CCU verbindet ihn das AddOn (Abschnitt 9). Die Baudrate spielt keine Rolle, mit einer Ausnahme: Stellt der Rechner sie auf 134 oder 150, setzt die Firmware das Funkmodul zurück. Für den nächsten Reset ist der jeweils andere Wert zu nehmen, weil Linux nur Änderungen überträgt.
-- **WLAN:** Die Firmware antwortet wie eine HB-RF-ETH-Platine, über UDP auf Port 3008. Das Protokoll ist aus dem Kernelmodul `hb_rf_eth` abgeleitet. Die CCU braucht dafür die IP-Adresse des XIAO: im AddOn (Abschnitt 9) oder, ohne AddOn, in ihren erweiterten Einstellungen unter „IP-Adresse (HB-RF-ETH)“. Im Router heißt der XIAO `hmxiao-` mit den letzten vier Stellen seiner MAC-Adresse. Eine Anmeldung kennt das Protokoll nicht: Jeder Rechner im selben Netz kann das Modul darüber benutzen. Pakete, die unterwegs fragmentiert wurden, weil der Weg eine kleinere MTU als 1500 hat, setzt die Firmware wieder zusammen. Startet der XIAO im Betrieb neu, vergibt die Firmware eine neue Sitzungsnummer; daran erkennt OpenCCU 3.89.14 den Neustart und startet ihren Funkdienst `multimacd` neu.
+- **WLAN:** Die Firmware antwortet wie eine HB-RF-ETH-Platine, über UDP auf Port 3008. Das Protokoll ist aus dem Kernelmodul `hb_rf_eth` abgeleitet. Die CCU braucht dafür die IP-Adresse des XIAO: im AddOn (Abschnitt 9) oder, ohne AddOn, in ihren erweiterten Einstellungen unter „IP-Adresse (HB-RF-ETH)“. Im Router heißt der XIAO `hmxiao-` mit den letzten vier Stellen seiner MAC-Adresse. Eine Anmeldung kennt das Protokoll nicht: Jeder Rechner im selben Netz kann das Modul darüber benutzen. Pakete, die unterwegs fragmentiert wurden, weil der Weg eine kleinere MTU als 1500 hat, setzt die Firmware wieder zusammen. Startet der XIAO im Betrieb neu, vergibt die Firmware eine neue Sitzungsnummer; daran erkennt OpenCCU den Neustart und startet ihren Funkdienst `multimacd` neu (geprüft mit 3.89.14 und 3.89.16).
 
 Senden darf immer nur einer der beiden Wege; der andere kommt erst nach 5 s ohne Senden zum Zug. Was das Modul sendet, geht an beide.
 
@@ -175,21 +175,56 @@ Die GPIO-Nummern hinter D0, D6 und D7 sind je XIAO-Typ verschieden; die Platine 
 
 ## 9. AddOn für OpenCCU
 
-Das AddOn verbindet den XIAO mit der CCU, über USB oder über WLAN. Es installiert auch die Firmware und richtet das WLAN ein.
+Das AddOn verbindet den XIAO mit der CCU, über USB oder über WLAN. Es installiert auch die Firmware und richtet das WLAN ein. Die Bilder zeigen OpenCCU 3.89.16; MAC-Adresse, IP-Adresse und Netzname darin sind Beispielwerte.
 
-1. In der WebUI unter Einstellungen → Systemsteuerung → Zusatzsoftware die Datei [hmxiao-addon-0.1.3.tar.gz](https://tostmann.github.io/HmXIAO/addon/hmxiao-addon-0.1.3.tar.gz) auswählen und installieren (sie liegt auch hier in `docs/addon/`).
+### Installieren
+
+1. In der WebUI unter Einstellungen → Systemsteuerung → Zusatzsoftware die Datei [hmxiao-addon-0.1.3.tar.gz](https://tostmann.github.io/HmXIAO/addon/hmxiao-addon-0.1.3.tar.gz) auswählen und installieren (sie liegt auch hier in `docs/addon/`). Nach dem Hochladen fragt die CCU mit „Installation starten“ noch einmal nach.
+
+   <img src="img/addon_1_upload.png" width="600" alt="Zusatzsoftware: Datei ausgewählt, Knopf Installieren">
+
 2. Den XIAO an einen USB-Port der CCU stecken, auch wenn er später über WLAN laufen soll.
-3. In der Liste der Zusatzsoftware bei HmXIAO auf „Einstellen“ klicken, dort den XIAO auswählen und die Firmware installieren.
-4. **Über USB:** „Per USB“ wählen, speichern, CCU neu starten (vorher den Hinweis unten lesen).
-   **Über WLAN:** Netzwerk und Passwort eintragen und „Stick verbinden“ wählen. Das AddOn trägt die IP-Adresse ein und stellt auf „Über WLAN“ um. Dann speichern, den XIAO an seinen Platz bringen und die CCU neu starten. Den Router so einstellen, dass der XIAO immer dieselbe Adresse bekommt.
+3. In der Liste der Zusatzsoftware bei HmXIAO auf „Einstellen“ klicken.
+
+   <img src="img/addon_2_list.png" width="600" alt="Zusatzsoftware: HmXIAO mit dem Knopf Einstellen">
+
+4. Den XIAO auswählen und die Firmware installieren. Das dauert knapp eine Minute.
+
+   <img src="img/addon_3_firmware.png" width="600" alt="XIAO ausgewählt, Meldung: Firmware 0.1.9 ist installiert">
 
 > **Vor dem Neustart:** Hat das Funkmodul eine andere Firmware als die, die OpenCCU mitbringt, spielt OpenCCU beim Hochfahren ihre eigene auf. Abschnitt 10 beschreibt, was dabei zu beachten ist und wie man es verhindert. Nicht getestet ist der Umstieg einer CCU, die schon ein Funkmodul und angelernte Geräte hat: vorher eine Systemsicherung anlegen.
 
+### Über USB
+
+1. „Per USB“ wählen, speichern und die CCU neu starten.
+
+   <img src="img/addon_4_usb.png" width="600" alt="Per USB ausgewählt">
+
+2. Nach dem Neustart steht oben auf der Seite, dass der Stick verbunden ist und welches Funkmodul die CCU gefunden hat.
+
+   <img src="img/addon_5_usb_running.png" width="600" alt="Per USB verbunden, Funkmodul HM-MOD-RPI-PCB 2.8.6">
+
+### Über WLAN
+
+1. Netzwerk und Passwort eintragen und „Stick verbinden“ wählen.
+
+   <img src="img/addon_6_wifi.png" width="600" alt="Netzwerk und Passwort eingetragen">
+
+2. Das AddOn trägt die IP-Adresse ein und stellt auf „Über WLAN“ um. Speichern, den XIAO an seinen Platz bringen und die CCU neu starten. Den Router so einstellen, dass der XIAO immer dieselbe Adresse bekommt.
+
+   <img src="img/addon_7_wifi_connected.png" width="600" alt="Über WLAN ausgewählt, IP-Adresse eingetragen">
+
+3. Nach dem Neustart steht oben auf der Seite:
+
+   <img src="img/addon_8_wifi_running.png" width="600" alt="Über WLAN verbunden, Funkmodul HM-MOD-RPI-PCB 2.8.6">
+
+### Gut zu wissen
+
 Ein eigenes Kernelmodul bringt das AddOn nicht mit. Über USB antwortet ein kleiner Dienst auf der CCU wie eine HB-RF-ETH-Platine, und das Kernelmodul `hb_rf_eth` von OpenCCU verbindet sich mit ihm. Auch der Dienst setzt das Funkmodul zurück, wenn das erste Programm es öffnet.
 
-- Das AddOn braucht OpenCCU mit diesem Kernelmodul, für aarch64 oder x86_64. Getestet ist es mit OpenCCU 3.89.14 in virtuellen Maschinen: für x86_64 mit echtem Funkmodul, für aarch64 nur über USB und mit einem nachgebildeten Funkmodul. Auf einem Raspberry Pi ist es noch nicht gelaufen.
+- Das AddOn braucht OpenCCU mit diesem Kernelmodul, für aarch64 oder x86_64. Getestet ist es in virtuellen Maschinen: für x86_64 mit OpenCCU 3.89.14 und 3.89.16 und echtem Funkmodul, für aarch64 mit OpenCCU 3.89.14, nur über USB und mit einem nachgebildeten Funkmodul. Auf einem Raspberry Pi ist es noch nicht gelaufen.
 - Läuft die CCU in einem Container (Docker, LXC), bietet das AddOn nur den Weg über WLAN an: Das Kernelmodul arbeitet im Netz des Wirts und erreicht einen Dienst in einem Container mit eigenem Netz nicht. Getestet ist der Betrieb im Container nicht.
-- Wird der XIAO im Betrieb abgezogen und wieder angesteckt, geht es mit OpenCCU 3.89.14 von selbst weiter. Im Test schalteten HomeMatic und Homematic IP nach rund zwei Minuten wieder, nach einem Neustart des XIAO im WLAN nach zwei bis drei. Fehlt er beim Start der CCU, wartet sie 10 s auf ihn und läuft dann ohne Funkmodul weiter; sobald er steckt, die CCU neu starten.
+- Wird der XIAO im Betrieb abgezogen und wieder angesteckt, geht es von selbst weiter. Im Test mit OpenCCU 3.89.14 schalteten HomeMatic und Homematic IP nach rund zwei Minuten wieder, nach einem Neustart des XIAO im WLAN nach zwei bis drei. Mit OpenCCU 3.89.16 schaltete HomeMatic in beiden Fällen nach gut einer Minute wieder (je ein Versuch). Fehlt er beim Start der CCU, wartet sie 10 s auf ihn und läuft dann ohne Funkmodul weiter; sobald er steckt, die CCU neu starten.
 - Fällt im Betrieb über USB der Strom aus, dauert der nächste Start der CCU einmalig länger, im Test rund 35 s.
 - Im Betrieb über USB steht in den erweiterten Einstellungen der CCU unter „IP-Adresse (HB-RF-ETH)“ 127.0.0.1. Das trägt das AddOn ein, dort nichts ändern.
 - Nach dem Deinstallieren die CCU neu starten.
@@ -199,7 +234,7 @@ Ein eigenes Kernelmodul bringt das AddOn nicht mit. Über USB antwortet ein klei
 
 ## 10. Update der Funkmodul-Firmware
 
-Hat das Funkmodul eine andere Firmware als die, die OpenCCU mitbringt (Version 2.8.6 bei OpenCCU 3.89.14), spielt OpenCCU ihre beim Hochfahren von selbst auf. Im Test gelang das dreimal von dreimal, einmal über USB und zweimal über WLAN. Nach den beiden Updates auf 2.8.6 wurde auch geschaltet, HomeMatic und Homematic IP; alle Befehle und alle Rückmeldungen kamen an.
+Hat das Funkmodul eine andere Firmware als die, die OpenCCU mitbringt (Version 2.8.6 bei OpenCCU 3.89.14 und 3.89.16), spielt OpenCCU ihre beim Hochfahren von selbst auf. Im Test mit OpenCCU 3.89.14 gelang das dreimal von dreimal, einmal über USB und zweimal über WLAN. Nach den beiden Updates auf 2.8.6 wurde auch geschaltet, HomeMatic und Homematic IP; alle Befehle und alle Rückmeldungen kamen an.
 
 - Auf x86_64 brauchte OpenCCU dafür jedes Mal zwei Anläufe, weil ihr Update-Programm dort die laufende Firmware des Funkmoduls nicht erkennt. Damit der zweite gelingt, setzen AddOn und Firmware das Funkmodul zurück, wenn das erste Programm es öffnet.
 - Aus demselben Grund steht danach auf der Hilfeseite der WebUI als Firmware-Version „not“, und über WLAN meldet OpenCCU beim Hochfahren „ERROR“. Beides heißt nicht, dass das Update gescheitert ist. Nach dem nächsten Start stimmte die Anzeige wieder.
@@ -215,7 +250,7 @@ Hat das Funkmodul eine andere Firmware als die, die OpenCCU mitbringt (Version 2
 |---|---|
 | `eagle/` | Schaltplan und Board (EAGLE 6.5), Schaltplan als PDF, Stückliste mit LCSC-Nummern, Bestückungsdaten |
 | `gerber/` | Fertigungsdaten, einzeln und als Zip zum Hochladen |
-| `img/` | Schaltplan als PNG, Ansichten von Platine und Gehäuse |
+| `img/` | Schaltplan als PNG, Ansichten von Platine und Gehäuse, Bilder der Einrichtung |
 | `firmware/` | Quelltext der Firmware (ESP-IDF, PlatformIO) |
 | `addon/` | Quelltext des AddOns für OpenCCU |
 | `docs/` | [Web-Flasher](https://tostmann.github.io/HmXIAO/); in `docs/firmware/` das fertige Abbild und die Lizenztexte dazu, in `docs/addon/` das fertige AddOn |
