@@ -4,13 +4,15 @@
 *.l#[0-9]
 ._*
 
-# 3D-Zwischenstufen bleiben draussen; ins Repo kommen nur gerenderte Ansichten.
+# 3D-Zwischenstufen bleiben draussen; ins Repo kommen gerenderte Ansichten und das Gehäuse in case/.
 *.glb
 *.step
 *.stp
 *.stl
 *.3mf
 *.scad
+!/case/*.stl
+!/case/*.scad
 
 # Werkzeugausgaben
 __pycache__/

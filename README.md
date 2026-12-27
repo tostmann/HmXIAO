@@ -10,7 +10,7 @@ Ein USB-Funkstick sitzt dort, wo der Rechner steht. Meistens ist das der schlech
 
 Der Träger ist eine Platine ohne aktive Elektronik: vier Widerstände, zwei Kondensatoren, vier Leisten. XIAO und Funkmodul werden gesteckt und lassen sich wieder abziehen.
 
-**Zum Stand:** Die Platine ist entworfen, gefertigt ist sie noch nicht. Firmware (Abschnitt 8) und AddOn (Abschnitt 9) sind mit einem XIAO ESP32-C6 und einem HM-MOD-RPI-PCB an OpenCCU 3.89.14 und 3.89.16 getestet, über USB und über WLAN. XIAO und Funkmodul waren dabei ohne diese Platine miteinander verdrahtet, und OpenCCU lief in einer virtuellen Maschine.
+**Zum Stand:** Platine und Gehäuse sind entworfen, gefertigt ist beides noch nicht. Firmware (Abschnitt 8) und AddOn (Abschnitt 9) sind mit einem XIAO ESP32-C6 und einem HM-MOD-RPI-PCB an OpenCCU 3.89.14 und 3.89.16 getestet, über USB und über WLAN. XIAO und Funkmodul waren dabei ohne diese Platine miteinander verdrahtet, und OpenCCU lief in einer virtuellen Maschine.
 
 ## Das brauchst du
 
@@ -20,7 +20,7 @@ Der Träger ist eine Platine ohne aktive Elektronik: vier Widerstände, zwei Kon
 | **HM-MOD-RPI-PCB** | das 868-MHz-Funkmodul von eQ-3 — als ELV-Bausatz mit Trägerplatine oder nackt, beides passt (Abschnitt 5) |
 | **Platine HmXIAO10** | `gerber/Gerber_HmXIAO10.zip` hochladen, siehe unten |
 | **10 Bauteile** | Liste unten, mit LCSC-Bestellnummern |
-| **Gehäuse** | optional: 3D-Druck, zweiteilig, 59,4 × 46,6 × 26,0 mm |
+| **Gehäuse** | optional: 3D-Druck, zweiteilig, 59,4 × 46,6 × 26,0 mm, dazu zwei Schrauben (Abschnitt 7) |
 | **WLAN-Antenne** | optional: externe Antenne am U.FL-Anschluss des XIAO |
 
 ## 1. Platine bestellen
@@ -140,7 +140,45 @@ Benutzt werden fünf Anschlüsse des XIAO: 3V3, GND, D0 als Reset zum Funkmodul,
 
 Zweiteilig, für den 3D-Druck, gerechnet auf das ELV-Trägerboard auf J3. Die Originaldrahtantenne bleibt ungekürzt: Klemmrippen in der Unterschale führen sie in definierter Höhe über der Platine, ein Sattel im Deckel hält sie. Im Deckel sitzt ein Klebefeld für eine externe WLAN-Antenne am U.FL-Anschluss des XIAO.
 
-Die Druckdateien liegen nicht in diesem Repo.
+> **Gedruckt ist das Gehäuse noch nicht.** Geprüft ist es nur am Rechner: Die Platine, ein XIAO ESP32-C6, das ELV-Trägerboard mit seinem Draht, die Schrauben und ein USB-Stecker passen ohne Überschneidung hinein, und der Deckel lässt sich darüber schließen. Die Maße des ELV-Trägerboards sind dafür aus den Fotos der ELV-Anleitung abgelesen, geschätzt auf 0,3 mm genau. Reichweite und Empfang im Gehäuse sind nicht gemessen. Lass deshalb zuerst nur einen Satz drucken.
+
+### Drucken
+
+| | |
+|---|---|
+| Unterschale | [HmXIAO_case_base_v1.3.stl](case/HmXIAO_case_base_v1.3.stl), 59,4 × 46,6 × 19,7 mm |
+| Deckel | [HmXIAO_case_lid_v1.3.stl](case/HmXIAO_case_lid_v1.3.stl), 59,4 × 46,6 × 20,0 mm |
+| Einheit | mm |
+| Material | Nylon (PA11 oder PA12) im MJF-Verfahren; für andere Verfahren ist das Gehäuse nicht ausgelegt |
+| Wandstärke | 2 mm, an der Lippe des Deckels 0,8 mm |
+| Schrauben | zwei Stück 2,5 × 8 mm, selbstformend für Kunststoff, Kopf bis 5 mm Durchmesser |
+
+Innen steht in jedem Teil seine Kennung: `HB v1.3` in der Unterschale, `HL v1.3` im Deckel. Die Platine muss 1,6 mm dick sein wie in Abschnitt 1.
+
+### Zusammenbauen
+
+![Gehäuse, auseinandergezogen](img/HmXIAO_case_explode.png)
+
+*Rendering. Gelb im Deckel: die WLAN-Antenne mit ihrem Kabel, sie ist optional.*
+
+1. Pulverreste entfernen, vor allem aus den Löchern der beiden Säulen im Deckel und aus den vier Schlitzen in der Unterschale.
+2. XIAO und ELV-Trägerboard auf die Platine stecken (Abschnitte 5 und 6). Unter der Platine sind 2,2 mm frei; längere Lötstifte kürzen.
+3. Den Antennendraht mit etwa 4 mm Radius biegen: von der Lötstelle knapp 16 mm geradeaus, dann 12 mm senkrecht nach unten. Von dort läuft er 4,5 mm über der Platine an der Wand gegenüber der USB-Öffnung entlang und um die Ecke. Die ELV-Anleitung (Seite 4) führt ihn anders. Beim Biegen den Draht dicht an der Lötstelle festhalten, damit sie keinen Zug bekommt.
+4. Die Platine gerade von oben in die Unterschale senken, bis sie aufliegt, und den Draht in die vier Schlitze drücken. Hält er nicht, einen Tropfen Kleber in einen Schlitz geben.
+5. Nur mit externer WLAN-Antenne: Die Folie in das ebene Feld im Deckel kleben, Platz ist für 40 × 20 mm, das Kabel zur USB-Seite hin. Den Stecker des Kabels auf den U.FL-Anschluss des XIAO drücken. Den Rest des Kabels flach über dem XIAO in eine Schleife legen, nicht unter die Säulen des Deckels. Die Firmware muss auf diese Antenne umgestellt werden (Abschnitt 8).
+6. Den Deckel senkrecht aufsetzen. Der Sattel greift dabei über das obere Stück des Drahts.
+7. Die beiden Schrauben von unten eindrehen. Sie formen ihr Gewinde selbst: nur mit den Fingerspitzen drehen und aufhören, sobald der Kopf aufliegt und die Fuge zu ist.
+
+Die zwei Langlöcher im Deckel liegen über den Tastern und LEDs des XIAO ESP32-C6. Von oben gesehen, mit der USB-Öffnung links, gehört das obere zu BOOT und der Benutzer-LED, das untere zu RESET und der Ladeanzeige. Die Taster erreichst du mit einem dünnen Stift.
+
+### Ändern
+
+Die Quelle liegt daneben, für [OpenSCAD](https://openscad.org/): `case/hmxiao_case.scad` ist das Gehäuse, `case/hmxiao_layout.scad` alles, was darin sitzt, `case/board_data.scad` enthält die Maße der Platine. So entstehen die beiden Teile:
+
+    openscad -D 'cpart="base"' -o base.stl case/hmxiao_case.scad
+    openscad -D 'cpart="lid"' -o lid.stl case/hmxiao_case.scad
+
+Die Kennung braucht die Schrift Liberation Sans, unter Debian im Paket `fonts-liberation`.
 
 ## 8. Firmware
 
@@ -250,6 +288,7 @@ Hat das Funkmodul eine andere Firmware als die, die OpenCCU mitbringt (Version 2
 |---|---|
 | `eagle/` | Schaltplan und Board (EAGLE 6.5), Schaltplan als PDF, Stückliste mit LCSC-Nummern, Bestückungsdaten |
 | `gerber/` | Fertigungsdaten, einzeln und als Zip zum Hochladen |
+| `case/` | Gehäuse: Unterschale und Deckel als STL, dazu die Quelle für OpenSCAD |
 | `img/` | Schaltplan als PNG, Ansichten von Platine und Gehäuse, Bilder der Einrichtung |
 | `firmware/` | Quelltext der Firmware (ESP-IDF, PlatformIO) |
 | `addon/` | Quelltext des AddOns für OpenCCU |
